@@ -1,5 +1,7 @@
 ---
-extra_apt_packages: []
+extra_apt_packages:
+  - gnome-shell-extensions
+  - gnome-browser-connector
 extra_snap_packages: []
 extra_external_repos:
   - name: jeyboard
