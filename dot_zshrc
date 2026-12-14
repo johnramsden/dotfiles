@@ -69,14 +69,5 @@ export PATH
 
 export YSU_MODE=ALL
 
-# Claude
-
 . "$HOME/.openrouter.secrets.env"
 #. "$HOME/.openrouter.env"
-
-# Copilot: include shared Claude rules directory
-if [ -n "$COPILOT_CUSTOM_INSTRUCTIONS_DIRS" ]; then
-  export COPILOT_CUSTOM_INSTRUCTIONS_DIRS="$HOME/.copilot/shared-claude-rules:$COPILOT_CUSTOM_INSTRUCTIONS_DIRS"
-else
-  export COPILOT_CUSTOM_INSTRUCTIONS_DIRS="$HOME/.copilot/shared-claude-rules"
-fi
