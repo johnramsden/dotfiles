@@ -23,6 +23,12 @@ if ! command -v ansible-playbook &> /dev/null; then
     exit 1
 fi
 
+# authd authentication needs pipelining and traditional sudo rather than sudo-rs.
+export ANSIBLE_PIPELINING="${ANSIBLE_PIPELINING:-true}"
+if [[ -z "${ANSIBLE_BECOME_EXE:-}" && -x /usr/bin/sudo.ws ]]; then
+    export ANSIBLE_BECOME_EXE=/usr/bin/sudo.ws
+fi
+
 PLAYBOOK="{{ joinPath .chezmoi.sourceDir "dot_bootstrap/setup.yml" }}"
 
 # Build ansible-playbook arguments
