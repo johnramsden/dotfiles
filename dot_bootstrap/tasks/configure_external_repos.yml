@@ -38,12 +38,23 @@
     uris: "{{ item.uris }}"
     suites: "{{ item.suites }}"
     components: "{{ item.components }}"
+    architectures: "{{ item.architectures | default(omit) }}"
     signed_by: "{{ item.signed_by }}"
     state: present
   loop: "{{ all_external_repos }}"
   loop_control:
     label: "{{ item.name }}"
   register: external_repo_definitions
+
+- name: Prevent Chrome from adding a second repository on first install
+  become: true
+  ansible.builtin.lineinfile:
+    path: /etc/default/google-chrome
+    regexp: '^\s*repo_add_once='
+    line: 'repo_add_once="false"'
+    create: true
+    mode: '0644'
+  when: "'google-chrome-stable' in (all_external_repos | map(attribute='name'))"
 
 - name: Remove known legacy APT source files after installing replacements
   become: true
