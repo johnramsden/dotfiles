@@ -17,6 +17,7 @@
     all_external_repos: "{{ base_external_repos | default([]) + extra_external_repos | default([]) }}"
     all_external_debs: "{{ base_external_debs | default([]) + extra_external_debs | default([]) }}"
     all_snap_packages: "{{ base_snap_packages | default([]) + extra_snap_packages | default([]) }}"
+    all_appimages: "{{ base_appimages | default([]) + extra_appimages | default([]) }}"
 
 - name: Require ansible-core 2.15 or newer for managed APT repositories
   ansible.builtin.assert:
@@ -67,6 +68,15 @@
 - name: Install snap packages
   include_tasks: "{{ playbook_dir }}/tasks/snap_packages.yml"
   when: all_snap_packages | length > 0
+
+# ==================== APPIMAGES ====================
+- name: Install AppImages on Ubuntu
+  include_tasks: "{{ playbook_dir }}/tasks/appimages.yml"
+  vars:
+    appimages: "{{ all_appimages | selectattr('urls.' ~ ansible_facts['architecture'], 'defined') | list }}"
+  when:
+    - ansible_facts['distribution'] == 'Ubuntu'
+    - appimages | length > 0
 
 # ==================== SYSTEMD USER SERVICES ====================
 - name: Enable and start ssh-agent service

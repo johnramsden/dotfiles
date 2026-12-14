@@ -1,0 +1,39 @@
+---
+- name: Create the AppImage installation directory
+  ansible.builtin.file:
+    path: "{{ appimage_dir }}"
+    state: directory
+
+# Local playbook: leave in-place updates to the app, even when the URL changes.
+- name: Download the AppImage on first install
+  ansible.builtin.get_url:
+    url: "{{ appimage.urls[ansible_facts['architecture']] }}"
+    dest: "{{ appimage_path }}"
+    mode: '0755'
+    timeout: 60
+  when:
+    - not ansible_check_mode or appimage_dir is directory
+    - appimage_path is not exists
+
+- name: Download the launcher icon if provided
+  ansible.builtin.get_url:
+    url: "{{ appimage.icon_url }}"
+    dest: "{{ appimage_icon }}"
+    mode: '0644'
+  when:
+    - appimage.icon_url is defined
+    - not ansible_check_mode or appimage_dir is directory
+    - appimage_icon is not exists
+
+- name: Add the AppImage to the application menu
+  ansible.builtin.copy:
+    dest: "{{ ansible_env.HOME }}/.local/share/applications/{{ appimage.name }}-appimage.desktop"
+    mode: '0644'
+    content: |
+      [Desktop Entry]
+      Type=Application
+      Name={{ appimage.display_name | default(appimage.name) }}
+      Exec="{{ appimage_path }}"
+      Icon={{ appimage_icon if appimage.icon_url is defined else 'application-x-executable' }}
+      Terminal=false
+      Categories={{ appimage.categories | default(['Utility']) | join(';') }};

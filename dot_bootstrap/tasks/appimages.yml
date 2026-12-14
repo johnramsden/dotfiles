@@ -1,0 +1,22 @@
+---
+- name: Install AppImage FUSE support
+  become: true
+  ansible.builtin.apt:
+    name: "{{ 'libfuse2t64' if ansible_facts['distribution_version'] is version('24.04', '>=') else 'libfuse2' }}"
+    state: present
+
+- name: Create the desktop application directory
+  ansible.builtin.file:
+    path: "{{ ansible_env.HOME }}/.local/share/applications"
+    state: directory
+
+- name: Install each AppImage and its launcher
+  include_tasks: "{{ playbook_dir }}/tasks/appimage.yml"
+  loop: "{{ appimages }}"
+  loop_control:
+    loop_var: appimage
+    label: "{{ appimage.name }}"
+  vars:
+    appimage_dir: "{{ ansible_env.HOME }}/.local/opt/{{ appimage.name }}"
+    appimage_path: "{{ appimage_dir }}/{{ appimage.filename | default(appimage.name ~ '.AppImage') }}"
+    appimage_icon: "{{ appimage_dir }}/icon{{ appimage.icon_url | urlsplit('path') | splitext | last }}"
