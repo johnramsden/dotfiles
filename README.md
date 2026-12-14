@@ -103,6 +103,14 @@ ANSIBLE_PIPELINING=true \
 ansible-playbook dot_bootstrap/setup.yml --ask-become-pass
 ```
 
+### AppImages on Ubuntu
+
+Add shared apps to `base_appimages` in `dot_bootstrap/vars/ubuntu_base.yml` or host-specific apps to `extra_appimages` in `dot_bootstrap/vars/hosts/HOSTNAME.yml`. Each entry needs a unique directory `name` and a `urls` map keyed by Ansible architecture (`x86_64`, `aarch64`, etc.). Hosts without a matching URL skip that app.
+
+The bootstrap installs each app under `~/.local/opt/NAME/` and adds a launcher to the application menu. Optional fields are `filename` (defaults to `NAME.AppImage`), `display_name` (defaults to `name`), `icon_url` (PNG or SVG), and `categories` (defaults to `[Utility]`). See Orca in `base_appimages` for an example.
+
+Existing AppImages are never replaced, even if the URL changes. For apps without a built-in updater, remove the old AppImage and rerun the playbook to fetch the configured build. For **Orca IDE**, enable automatic updates under **Settings → General → Orca Updates → Install**.
+
 ### External APT repositories
 
 Shared repositories belong in `base_external_repos` in `dot_bootstrap/vars/ubuntu_base.yml`; host-specific repositories belong in `extra_external_repos` in `dot_bootstrap/vars/hosts/HOSTNAME.yml`.

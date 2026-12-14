@@ -41,12 +41,32 @@ base_external_repos:
       - /etc/apt/sources.list.d/mattermost-desktop.list
     packages:
       - mattermost-desktop
+  # Chrome rewrites google-chrome.sources on upgrades and from its daily job.
+  - name: google-chrome-stable
+    uris: https://dl.google.com/linux/chrome-stable/deb/
+    suites: stable
+    components: [main]
+    architectures: [amd64]
+    signed_by: https://dl.google.com/linux/linux_signing_key.pub
+    legacy_source_files:
+      - /etc/apt/sources.list.d/google-chrome.list
+      - /etc/apt/sources.list.d/google-chrome.sources
+    packages:
+      - google-chrome-stable
 
 base_external_debs:
   - name: vscode
     deb_url: "https://code.visualstudio.com/sha/download?build=stable&os=linux-deb-x64"
-  - name: google-chrome
-    deb_url: "https://dl.google.com/linux/direct/google-chrome-stable_current_amd64.deb"
+
+base_appimages:
+  - name: orca
+    display_name: Orca IDE
+    filename: Orca.AppImage
+    urls:
+      x86_64: https://github.com/stablyai/orca/releases/latest/download/orca-linux.AppImage
+      aarch64: https://github.com/stablyai/orca/releases/latest/download/orca-linux-arm64.AppImage
+    icon_url: https://raw.githubusercontent.com/stablyai/orca/main/resources/build/icon.png
+    categories: [Development, IDE]
 
 base_snap_packages:
   - {name: pycharm-professional, classic: true}

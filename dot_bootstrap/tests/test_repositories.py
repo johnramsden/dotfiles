@@ -32,6 +32,7 @@ module = AnsibleModule(argument_spec=dict(
     argv=dict(type='list', elements='str'), name=dict(type='raw'),
     types=dict(type='list', elements='str'), uris=dict(type='str'),
     suites=dict(type='str'), components=dict(type='list', elements='str'),
+    architectures=dict(type='list', elements='str'),
     signed_by=dict(type='str'), state=dict(type='str'),
     update_cache=dict(type='bool'), cache_valid_time=dict(type='int'),
     deb=dict(type='str'),
@@ -52,7 +53,8 @@ if kind == 'repo':
     path.write_text(json.dumps(state))
     if name == state['fail_repo']:
         module.fail_json(msg='repository key retrieval failed for ' + name)
-    configuration = {key: p[key] for key in ('types', 'uris', 'suites', 'components', 'signed_by')}
+    configuration = {key: p[key] for key in ('types', 'uris', 'suites', 'components',
+                                             'architectures', 'signed_by')}
     target = root / 'etc/apt/sources.list.d' / (name + '.sources')
     changed = not target.exists() or json.loads(target.read_text()) != configuration
     if changed and not module.check_mode:
@@ -120,6 +122,10 @@ def fixture_tasks(root, state_path):
                 if args is None:
                     args = task.pop('apt')
                 task['fake_apt_boundary'] = dict(args, kind='apt')
+            elif 'ansible.builtin.lineinfile' in task:
+                args = task['ansible.builtin.lineinfile']
+                assert args['path'] == '/etc/default/google-chrome'
+                args['path'] = str(root / 'etc/default/google-chrome')
             elif 'ansible.builtin.file' in task:
                 args = task['ansible.builtin.file']
                 assert args['state'] == 'absent' and args['path'] == '{{ item.1 }}'
@@ -149,6 +155,7 @@ class RepositoryMigrationTests(unittest.TestCase):
         self.temp = tempfile.TemporaryDirectory(prefix='repository-test-')
         self.addCleanup(self.temp.cleanup)
         self.root = Path(self.temp.name)
+        (self.root / 'etc/default').mkdir(parents=True)
         self.state_path = self.root / 'state.json'
         self.library = self.root / 'library'
         self.library.mkdir()
@@ -227,8 +234,27 @@ class RepositoryMigrationTests(unittest.TestCase):
         self.assertIn(['packages', 'gnome-shell-extension-jeyboard'], events)
         self.assertIn(['packages', 'tailscale'], events)
 
+    def test_chrome_migrates_vendor_sources_without_duplicate_updates(self):
+        legacy = self.create_source('google-chrome')
+        vendor = self.create_source('google-chrome', '.sources')
+        defaults = self.root / 'etc/default/google-chrome'
+        defaults.write_text('repo_add_once="true"\nrepo_reenable_on_distupgrade="true"\n')
+        result, events = self.execute(hostname='can', legacy=('google-chrome',))
+        self.assert_success(result)
+        self.assertFalse(legacy.exists())
+        self.assertFalse(vendor.exists())
+        self.assertEqual(defaults.read_text(),
+                         'repo_add_once="false"\nrepo_reenable_on_distupgrade="true"\n')
+        chrome = json.loads(self.source('google-chrome-stable', '.sources').read_text())
+        self.assertEqual(chrome['uris'], 'https://dl.google.com/linux/chrome-stable/deb/')
+        self.assertEqual(chrome['architectures'], ['amd64'])
+        self.assertEqual(chrome['signed_by'], 'https://dl.google.com/linux/linux_signing_key.pub')
+        self.assertLess(events.index(['refresh']), events.index(['packages', 'google-chrome-stable']))
+        self.assertFalse(any('google-chrome' in event[1] for event in events if event[0] == 'deb'))
+
     def test_second_run_does_not_refresh_unchanged_repositories(self):
         self.assert_success(self.execute()[0])
+        self.assertIn('repo_add_once="false"', (self.root / 'etc/default/google-chrome').read_text())
         result, events = self.execute(reset=False)
         self.assert_success(result)
         self.assertNotIn(['refresh'], events)
@@ -241,7 +267,8 @@ class RepositoryMigrationTests(unittest.TestCase):
         self.assertIn('repository key retrieval failed', result.stdout + result.stderr)
         self.assertEqual(old.read_text(), 'legacy source')
         self.assertFalse(self.source('mattermost-desktop', '.sources').exists())
-        self.assertEqual([event[0] for event in events], ['probe', 'repo'])
+        self.assertTrue(all(event[0] in ('probe', 'repo') for event in events))
+        self.assertIn(['repo', 'mattermost-desktop'], events)
 
     def test_later_key_failure_preserves_every_legacy_source(self):
         mattermost = self.create_source('mattermost-desktop')
@@ -255,7 +282,9 @@ class RepositoryMigrationTests(unittest.TestCase):
         self.assertEqual(jeyboard.read_text(), 'legacy source')
         self.assertEqual(tailscale.read_text(), 'legacy source')
         self.assertTrue(self.source('mattermost-desktop', '.sources').exists())
-        self.assertEqual([event[0] for event in events], ['probe', 'repo', 'repo', 'repo'])
+        self.assertTrue(all(event[0] in ('probe', 'repo') for event in events))
+        self.assertIn(['repo', 'jeyboard'], events)
+        self.assertIn(['repo', 'tailscale'], events)
 
     def test_restarted_migration_repairs_coexisting_sources_before_apt(self):
         old = self.create_source('mattermost-desktop')
